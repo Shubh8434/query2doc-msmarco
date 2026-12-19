@@ -27,10 +27,10 @@ lora:
 
 train:
   epochs: 1
-  per_device_batch_size: 16
-  grad_accum: 2             # effective batch = 32
-  lr: 2.0e-4
+  per_device_batch_size: 128  # A6000 (49GB) has ample room for 1.5B LoRA (was 16)
+  grad_accum: 1               # effective batch = 128 -> ~4x fewer steps (~780) -> ~7-10 min
+  lr: 3.0e-4                  # slightly higher LR to suit the larger batch
   scheduler: cosine
   warmup_ratio: 0.03
-  max_seq_len: 512          # prompt + passage; passages are short
-  logging_steps: 50
+  max_seq_len: 512            # prompt + passage; passages are short
+  logging_steps: 10

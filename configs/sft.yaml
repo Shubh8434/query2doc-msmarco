@@ -27,11 +27,11 @@ lora:
 
 train:
   epochs: 1
-  # Sized to fit a 12GB RTX A2000 (the card SLURM keeps handing us), so the run
-  # isn't blocked waiting for a scarce A6000. per_device 8 + grad_accum 8 keeps
-  # an effective batch of 64; ~1560 steps for 1 epoch.
-  per_device_batch_size: 8    # fits 12GB A2000 at seq len 512
-  grad_accum: 8               # effective batch = 64
+  # Sized for an RTX 4090 (24GB) — plenty are idle, unlike the scarce A6000.
+  # per_device 32 + grad_accum 2 = effective batch 64 (~1560 steps). Fits 24GB
+  # comfortably; drops to per_device 8 if you end up on a 12GB A2000.
+  per_device_batch_size: 32   # fits 24GB 4090; use 8 on a 12GB A2000
+  grad_accum: 2               # effective batch = 64
   lr: 2.5e-4                  # modest bump for the larger effective batch
   scheduler: cosine
   warmup_ratio: 0.03

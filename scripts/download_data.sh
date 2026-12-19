@@ -2,16 +2,22 @@
 # ============================================================================
 # download_data.sh — fetch MS MARCO Passage V1 fine-tuning data to scratch.
 #
-# Downloads the three things Stages 2-3 need (collection, train queries, train
-# qrels) into $Q2D_DATA_DIR (resolved by scripts/scratch.sh, on scratch so it
-# never touches the home quota). Resumable and integrity-checked.
+# Exports the three things Stages 2-3 need (collection, train queries, train
+# qrels) into $Q2D_DATA_DIR/raw via ir_datasets. The old
+# msmarco.blob.core.windows.net endpoint now rejects anonymous access (HTTP 409),
+# so we use ir_datasets (the maintained standard source) instead of curl.
+# Everything lands on scratch so it never touches the home quota.
 #
 # The TREC DL 2019 EVALUATION topics/qrels and the prebuilt BM25 index are NOT
-# downloaded here — Pyserini fetches those automatically on first use
-# (dl19-passage topics/qrels, and the 'msmarco-v1-passage' index into
-# PYSERINI_CACHE). See scripts/verify_data.py.
+# fetched here — Pyserini pulls those automatically on first use (dl19-passage
+# topics/qrels, and the 'msmarco-v1-passage' index into PYSERINI_CACHE).
+# See scripts/verify_data.py.
 #
-# Usage (on a node with internet, e.g. a gpunode or comps host):
+# IMPORTANT: run on a GPU node — on this cluster /scratch is mounted on the
+# gpunodes, not on the comps login hosts. (The export itself is CPU/IO only, so
+# a small idle card like RTX_A4500 is fine; you need not use the A6000.)
+#
+# Usage:
 #   source scripts/activate_cslab.sh         # sets Q2D_DATA_DIR on scratch
 #   Q2D_ACCEPT_MSMARCO_TERMS=1 bash scripts/download_data.sh
 #
@@ -20,8 +26,6 @@
 # then set Q2D_ACCEPT_MSMARCO_TERMS=1 to acknowledge.
 # ============================================================================
 set -euo pipefail
-
-BASE_URL="https://msmarco.blob.core.windows.net/msmarcoranking"
 
 # --- T&C gate ------------------------------------------------------------
 if [ "${Q2D_ACCEPT_MSMARCO_TERMS:-0}" != "1" ]; then
@@ -50,45 +54,22 @@ fi
 
 RAW="${Q2D_DATA_DIR}/raw"
 mkdir -p "${RAW}"
-echo ">>> Downloading MS MARCO V1 passage data into: ${RAW}"
+
+# Cache ir_datasets raw downloads on scratch too (defaults to ~/.ir_datasets,
+# which would hit the home quota). Q2D_CACHE_ROOT is set by scratch.sh.
+if [ -n "${Q2D_CACHE_ROOT:-}" ] && [ -z "${IR_DATASETS_HOME:-}" ]; then
+  export IR_DATASETS_HOME="${Q2D_CACHE_ROOT}/ir_datasets"
+  mkdir -p "${IR_DATASETS_HOME}"
+fi
+
+echo ">>> Exporting MS MARCO V1 passage data into: ${RAW}"
+echo "    (source: ir_datasets — the old msmarco.blob endpoint is now private)"
+echo "    ir_datasets cache: ${IR_DATASETS_HOME:-~/.ir_datasets}"
+
+SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+python "${SCRIPT_DIR}/export_msmarco.py" --out-dir "${RAW}"
+
 cd "${RAW}"
-
-# --- helper: resumable download -----------------------------------------
-fetch() {
-  local url="$1" out="$2"
-  if [ -f "${out}.done" ]; then
-    echo "    [skip] ${out} already downloaded"
-    return 0
-  fi
-  echo "    [get ] ${url}"
-  # -C - resumes a partial file; --retry survives flaky connections.
-  curl -fL --retry 5 --retry-delay 5 -C - -o "${out}" "${url}"
-  touch "${out}.done"
-}
-
-# --- helper: extract a tar.gz once --------------------------------------
-extract() {
-  local tgz="$1" marker="$2"
-  if [ -f "${marker}" ]; then
-    echo "    [skip] ${tgz} already extracted"
-    return 0
-  fi
-  echo "    [tar ] extracting ${tgz}"
-  tar -xzf "${tgz}"
-  [ -f "${marker}" ] || { echo "ERROR: expected ${marker} after extracting ${tgz}" >&2; exit 1; }
-}
-
-# 1) Passage collection: collection.tar.gz -> collection.tsv (passage_id \t text)
-fetch "${BASE_URL}/collection.tar.gz" "collection.tar.gz"
-extract "collection.tar.gz" "collection.tsv"
-
-# 2) Queries: queries.tar.gz -> queries.train.tsv / queries.dev.tsv / queries.eval.tsv
-fetch "${BASE_URL}/queries.tar.gz" "queries.tar.gz"
-extract "queries.tar.gz" "queries.train.tsv"
-
-# 3) Training qrels: qrels.train.tsv (qid \t 0 \t passage_id \t label)  [not tarred]
-fetch "${BASE_URL}/qrels.train.tsv" "qrels.train.tsv"
-
 echo ""
 echo ">>> Download complete. Files in ${RAW}:"
 ls -lh collection.tsv queries.train.tsv qrels.train.tsv 2>/dev/null || true

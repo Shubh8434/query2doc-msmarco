@@ -42,7 +42,11 @@ depth of analysis — *over* absolute retrieval effectiveness.
 4. GPU/env verification: scripts/verify_env.py (Python 3.12, torch + accelerator CUDA/MPS/CPU, HF stack, Java 21, Pyserini). SLURM templates in scripts/slurm/ (train_sft, train_dpo, eval_dl19, interactive_gpu); caches routed to scratch via scripts/scratch.sh + scripts/activate_cslab.sh.
 5. Agree to the MS MARCO terms and conditions before downloading data (action required at Phase 1 start).
 
-## Phase 1 — Data Acquisition  🟡 SCRIPTED (run on cluster)
+## Phase 1 — Data Acquisition  ✅ DONE (verified on cluster: all 6 checks passed)
+
+> Data obtained via **ir_datasets** (the old msmarco.blob endpoint now returns HTTP 409). All files +
+> the Pyserini BM25 index live on scratch. verify_data.py passed: collection 8.84M, queries ~808K,
+> qrels ~532K (labels=1), DL19 43 topics, msmarco-v1-passage index probe OK.
 
 > **Scripted:** `scripts/download_data.sh` (resumable, T&C-gated) downloads into `$Q2D_DATA_DIR/raw`
 > on scratch; `scripts/verify_data.py` validates files + Pyserini resources. Run after

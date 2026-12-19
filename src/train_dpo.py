@@ -32,9 +32,9 @@ def _models_dir() -> str:
     return d
 
 
-def _pairs_path() -> str:
+def _pairs_path(split_dir: str = "processed") -> str:
     cache = os.environ.get("Q2D_CACHE_ROOT", ".")
-    return os.path.join(cache, "data", "processed", "pairs.dpo.jsonl")
+    return os.path.join(cache, "data", split_dir, "pairs.dpo.jsonl")
 
 
 def main() -> int:
@@ -59,7 +59,7 @@ def main() -> int:
     tr = cfg["train"]
     out_dir = os.path.join(_models_dir(), tag)
 
-    pairs = _pairs_path()
+    pairs = _pairs_path(cfg.get("split_dir", "processed"))
     if not os.path.isfile(pairs):
         sys.stderr.write(f"ERROR: {pairs} not found. Run build_dpo_pairs.py first.\n")
         return 2

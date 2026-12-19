@@ -1,0 +1,28 @@
+# Tiny DPO config for the reproduction smoke-test (NOT for real results).
+tag: dpo_smoke
+model: Qwen/Qwen2.5-1.5B-Instruct
+sft_checkpoint: ${Q2D_CACHE_ROOT}/models/sft_smoke
+split_dir: processed_smoke       # read DPO queries/qrels + write pairs here
+seed: 42
+dtype: bfloat16
+pairs:
+  num_queries: 40
+  n_candidates: 3
+  temperature: 0.9
+  top_p: 0.95
+  rank_cutoff: 100
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 1
+  per_device_batch_size: 4
+  grad_accum: 1
+  lr: 5.0e-6
+  scheduler: cosine
+  beta: 0.1
+  max_length: 512
+  max_prompt_length: 128
+  logging_steps: 5

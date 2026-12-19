@@ -1,0 +1,20 @@
+# Tiny SFT config for the reproduction smoke-test (NOT for real results).
+tag: sft_smoke
+model: Qwen/Qwen2.5-1.5B-Instruct
+pairs: processed_smoke/pairs.sft.tsv
+max_train: 200
+seed: 42
+dtype: bfloat16
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj]
+train:
+  epochs: 1
+  per_device_batch_size: 8
+  grad_accum: 1
+  lr: 2.0e-4
+  scheduler: cosine
+  max_seq_len: 384
+  logging_steps: 5

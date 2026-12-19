@@ -1,0 +1,11 @@
+# Eval the smoke SFT adapter (reproduction test only).
+tag: sft_smoke
+model: Qwen/Qwen2.5-1.5B-Instruct
+checkpoint: ${Q2D_CACHE_ROOT}/models/sft_smoke
+seed: 42
+decode:
+  do_sample: false
+  max_new_tokens: 128
+  temperature: 1.0
+  top_p: 1.0
+  dtype: bfloat16

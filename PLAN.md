@@ -141,7 +141,7 @@ Pyserini `get_topics`).
 
 46. [x] End-to-end reproduction instructions in `README.md` (download → splits → train → eval; SLURM templates).
 47. [x] Technical report `report/technical_report.md` (methodology, model selection, implementation, hyperparameters, sample-size justification, setup, results, analysis, limitations, future work).
-48. [x] Pushed to public GitHub repo (github.com/Shubh8434/query2doc-msmarco). *Clean-clone reproduction: verify when convenient.*
+48. [x] Pushed to public GitHub repo (github.com/Shubh8434/query2doc-msmarco). Clean-clone checklist + `scripts/smoke_test.sh` (tiny end-to-end run) added for reproduction verification.
 49. [ ] Prepare for interview — be able to explain every component + findings (your task).
 
  *

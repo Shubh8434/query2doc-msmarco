@@ -93,13 +93,14 @@ def main() -> int:
     topk = int(cfg["pairs"].get("rank_cutoff", 100))
     seed = int(cfg.get("seed", 42))
 
+    split_dir = cfg.get("split_dir", "processed")   # 'processed_smoke' for smoke tests
     out_dir = os.path.join(
-        os.environ.get("Q2D_CACHE_ROOT", "."), "data", "processed")
+        os.environ.get("Q2D_CACHE_ROOT", "."), "data", split_dir)
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "pairs.dpo.jsonl")
 
-    queries = _read_queries(_data_path("processed/queries.dpo.tsv"))[:n_queries]
-    gold = _read_gold(_data_path("processed/qrels.dpo.tsv"))
+    queries = _read_queries(_data_path(f"{split_dir}/queries.dpo.tsv"))[:n_queries]
+    gold = _read_gold(_data_path(f"{split_dir}/qrels.dpo.tsv"))
     print(f">>> DPO queries: {len(queries)} (cap {n_queries}), N candidates: {n_cand}")
     print(f">>> preference: reciprocal rank of gold passage (top-{topk}); skip on tie")
 

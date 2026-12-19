@@ -317,17 +317,35 @@ with 3000 queries × 6 candidates — a deliberate compute trade-off, config-dri
 
 ## Reproduction (end-to-end)
 
-Full training + evaluation instructions are filled in as each phase lands. High level:
+### Clean-clone checklist (run on a GPU node)
 
+```bash
+# 0. clone + environment (Python 3.12 target, Java 21, CUDA torch) on a GPU node
+git clone https://github.com/Shubh8434/query2doc-msmarco.git query2doc && cd query2doc
+bash scripts/setup_env_cslab.sh
+source scripts/activate_cslab.sh
+python scripts/verify_env.py                 # all checks pass
+
+# 1. data (MS MARCO via ir_datasets -> scratch) + verify
+Q2D_ACCEPT_MSMARCO_TERMS=1 bash scripts/download_data.sh
+python scripts/verify_data.py                # all 6 checks pass
+
+# 2. (fast) verify the WHOLE pipeline reproduces end-to-end at tiny scale (~minutes)
+bash scripts/smoke_test.sh                   # env -> splits -> SFT -> DPO -> eval
+
+# 3. (full) real runs
+bash scripts/build_splits.sh                                     # Phase 2
+python -m src.run_eval --model-config configs/zeroshot.yaml      # Stage 1
+python -m src.train_sft --config configs/sft.yaml                # Stage 2 train
+python -m src.run_eval --model-config configs/eval_sft.yaml      # Stage 2 eval
+python -m src.build_dpo_pairs --config configs/dpo.yaml          # Stage 3 pairs
+python -m src.train_dpo --config configs/dpo.yaml                # Stage 3 train
+python -m src.run_eval --model-config configs/eval_dpo.yaml      # Stage 3 eval
 ```
-Phase 1  download MS MARCO + load TREC DL 2019
-Phase 2  build disjoint SFT / DPO query splits
-Phase 3  retrieval + eval harness (prompt, Query2Doc reformulation, BM25, trec_eval)
-Phase 4  Stage 1 — zero-shot baseline
-Phase 5  Stage 2 — SFT
-Phase 6  Stage 3 — SFT + DPO (retrieval feedback)
-Phase 7  results table + analysis
-```
+
+On the SLURM cluster, steps 2–3 can be submitted as batch jobs (see `scripts/slurm/`).
+`scripts/smoke_test.sh` uses `configs/smoke/*.yaml` and separate `*_smoke` tags, so it never
+overwrites real splits, checkpoints, or results — it only confirms the pipeline runs.
 
 ### Retrieval & evaluation reference (Appendix A)
 

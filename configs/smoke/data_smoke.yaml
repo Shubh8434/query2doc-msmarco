@@ -1,0 +1,13 @@
+# Tiny split config for the reproduction smoke-test (NOT for real runs).
+# Produces small disjoint SFT/DPO/dev splits so the whole pipeline runs fast.
+seed: 42
+sizes:
+  sft: 300
+  dpo: 60
+  dev: 20
+eval_dataset: dl19-passage
+paths:
+  queries: raw/queries.train.tsv
+  qrels:   raw/qrels.train.tsv
+  collection: raw/collection.tsv
+  out_dir: processed_smoke        # separate dir so it never clobbers real splits

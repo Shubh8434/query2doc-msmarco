@@ -1,0 +1,11 @@
+# Eval the smoke DPO merged model (reproduction test only).
+tag: dpo_smoke
+model: ${Q2D_CACHE_ROOT}/models/dpo_smoke
+checkpoint: null
+seed: 42
+decode:
+  do_sample: false
+  max_new_tokens: 128
+  temperature: 1.0
+  top_p: 1.0
+  dtype: bfloat16

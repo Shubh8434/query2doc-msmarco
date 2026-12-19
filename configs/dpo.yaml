@@ -25,7 +25,7 @@ seed: 42
 dtype: bfloat16
 
 pairs:
-  num_queries: 6000        # DPO queries from the disjoint DPO split (larger set for a
+  num_queries: 3000        # DPO queries from the disjoint DPO split (larger set for a
                            # stronger, lower-variance preference signal)
   n_candidates: 6          # sampled pseudo-docs per query (more candidates -> clearer
                            # best-vs-worst contrast)

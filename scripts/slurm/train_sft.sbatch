@@ -2,7 +2,7 @@
 #SBATCH --job-name=q2d-sft
 #SBATCH --partition=gpunodes
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=RTX_A4500        # ~20GB; override on submit for a bigger card
+#SBATCH --constraint=RTX_A6000        # 49GB; batch 128 in configs/sft.yaml NEEDS this card
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G                      # <=31900MB cap on A4500/A4000/A2000 nodes (32G is rejected there)
 #SBATCH --time=1-00:00:00             # 1 day; raise with -t up to 5-00:00:00 (cluster max)

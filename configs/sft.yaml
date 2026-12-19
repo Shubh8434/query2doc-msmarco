@@ -27,13 +27,12 @@ lora:
 
 train:
   epochs: 1
-  # Sized to fit the SMALLEST card SLURM might hand us (12GB RTX A2000), so the
-  # run isn't blocked waiting for a scarce A6000. per_device 16 + grad_accum 4
-  # keeps an effective batch of 64 (~1560 steps) regardless of which GPU we get.
-  per_device_batch_size: 16   # fits a 12GB A2000 at seq len 512
-  grad_accum: 4               # effective batch = 64 -> ~2x fewer steps than the original 32
-  lr: 2.5e-4                  # modest bump for the larger effective batch
+  # Batch 128 REQUIRES the A6000 (49GB). On smaller cards (A4500 20GB, A2000
+  # 12GB) this will OOM — always submit with --constraint=RTX_A6000.
+  per_device_batch_size: 128  # fits the A6000's 49GB; ~780 steps -> ~7-10 min
+  grad_accum: 1               # effective batch = 128
+  lr: 3.0e-4                  # higher LR to suit the larger batch
   scheduler: cosine
   warmup_ratio: 0.03
   max_seq_len: 512            # prompt + passage; passages are short
-  logging_steps: 20
+  logging_steps: 10

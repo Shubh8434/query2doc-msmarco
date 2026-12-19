@@ -113,7 +113,7 @@ Pyserini `get_topics`).
 30. [x] Re-use the identical eval pipeline via `configs/eval_sft.yaml` (run_eval loads base + merges adapter).
 31. [x] Stage 2 results recorded: MAP 0.3822, nDCG@10 0.5710, Recall@1000 0.8512 (improves on zero-shot across all three).
 
-## Phase 6 — Stage 3: DPO with Retrieval Feedback  🟡 CODE READY (run on 4090)
+## Phase 6 — Stage 3: DPO with Retrieval Feedback  ✅ DONE (MAP 0.3787 / nDCG@10 0.5619 / R@1000 0.8501)
 
 > **Code:** `src/build_dpo_pairs.py` (preference pairs) + `src/train_dpo.py` (DPOTrainer),
 > `configs/dpo.yaml`, `configs/eval_dpo.yaml`. Run: `sbatch scripts/slurm/train_dpo.sbatch` (builds
@@ -129,7 +129,7 @@ Pyserini `get_topics`).
 39. [x] Train with TRL `DPOTrainer` (β=0.1, lr 5e-6, 1 epoch; LoRA on top of merged SFT).
 40. [x] Save merged DPO model to `$Q2D_CACHE_ROOT/models/dpo`.
 41. [x] Re-use the identical deterministic eval pipeline via `configs/eval_dpo.yaml`.
-42. [ ] Record Stage 3 results after the cluster run.
+42. [x] Stage 3 results recorded: MAP 0.3787, nDCG@10 0.5619, Recall@1000 0.8501 (slightly below SFT — constrained preference budget; discussed in analysis).
 
 ## Phase 7 — Results & Analysis
 
@@ -180,7 +180,7 @@ python -m pyserini.eval.trec_eval -c -l 2 -m recall.1000 dl19-passage \
 | --- | --- | --- | --- |
 | Zero-shot | 0.3698 | 0.5671 | 0.8384 |
 | SFT | 0.3822 | 0.5710 | 0.8512 |
-| SFT + DPO | TBD | TBD | TBD |
+| SFT + DPO | 0.3787 | 0.5619 | 0.8501 |
 
  *
 

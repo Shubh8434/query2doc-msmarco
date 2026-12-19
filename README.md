@@ -225,7 +225,33 @@ The shared backbone reused by all three configurations, implementing the brief e
   The `-l 2` / graded asymmetry is required by the brief and is easy to get wrong — MAP and Recall
   binarize, nDCG@10 does not.
 
-These are imported by the per-stage eval driver (Phase 4+); there's no CLI to run standalone yet.
+These are imported by the per-stage eval driver (`src/run_eval.py`).
+
+---
+
+## Phase 4 — Stage 1: zero-shot baseline
+
+Generates the first results row. `src/generate.py` loads the model and generates pseudo-documents;
+`src/run_eval.py` runs the full pipeline (generate → reformulate → BM25 → trec_eval) for one config.
+
+```bash
+# on a GPU node (A6000 recommended)
+source scripts/activate_cslab.sh
+python -m src.run_eval --model-config configs/zeroshot.yaml --threads 8
+# or as a batch job:
+sbatch scripts/slurm/eval_dl19.sbatch --model-config configs/zeroshot.yaml
+```
+
+Artifacts land in `$Q2D_CACHE_ROOT/runs/zeroshot/` (scratch): `pseudodocs.jsonl`, `topics.tsv`,
+`run.txt`, `metrics.json`. The driver prints MAP / nDCG@10 / Recall@1000.
+
+**Model choice (justified).** `Qwen/Qwen2.5-1.5B-Instruct` — the A6000 (49 GB) runs it easily and it
+yields more coherent pseudo-documents than the 0.5B, which drives BM25 expansion quality. The verbatim
+prompt is wrapped in the model's chat template. Model and decoding are config-driven (`configs/zeroshot.yaml`).
+
+**Decoding (justified).** Greedy (`do_sample=false`) for deterministic, reproducible eval generation,
+capped at 128 new tokens per the brief; temperature/top-p are inactive at eval. (Stage 3 uses sampling
+for diverse DPO candidates — `Generator.sample_candidates`.)
 
 ---
 

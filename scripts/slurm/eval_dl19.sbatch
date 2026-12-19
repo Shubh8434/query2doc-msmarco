@@ -31,7 +31,8 @@ nvidia-smi -L || true
 source scripts/activate_cslab.sh
 python scripts/verify_env.py
 
-# --- end-to-end eval (src/run_eval.py is added in Phases 3-4) ---
+# --- end-to-end eval: generate -> reformulate -> BM25 -> trec_eval ---
+# pass the config on submit, e.g.:  sbatch eval_dl19.sbatch --model-config configs/zeroshot.yaml
 python -m src.run_eval \
   --threads "${SLURM_CPUS_PER_TASK:-8}" \
   "$@"

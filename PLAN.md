@@ -86,13 +86,17 @@ Pyserini `get_topics`).
 18. [x] `evaluate()` -> three `trec_eval` calls: MAP (`-l 2`), nDCG@10 (graded, no `-l`), Recall@1000 (`-l 2`), qrels `dl19-passage`.
 19. [ ] Smoke-test on the cluster against built-in `dl19-passage` topics to confirm a baseline BM25 number *(run after Phase 4 generation, or standalone)*.
 
-## Phase 4 — Stage 1: Zero-Shot Baseline
+## Phase 4 — Stage 1: Zero-Shot Baseline  🟡 CODE READY (run on A6000)
 
-20. Load the chosen base model — justify the model choice.
-21. Generate one pseudo-document per DL 2019 query (128-token cap, deterministic/seed-fixed decoding).
-22. Justify decoding params (temperature, top-p) used at eval time.
-23. Build reformulated topics TSV → run BM25 → run trec_eval.
-24. Record Stage 1 results (MAP, nDCG@10, Recall@1000).
+> **Code:** `src/generate.py` + `src/run_eval.py`, config `configs/zeroshot.yaml`
+> (Qwen2.5-1.5B-Instruct, greedy, 128 tokens). Submit: `sbatch scripts/slurm/eval_dl19.sbatch
+> --model-config configs/zeroshot.yaml`, or run `python -m src.run_eval --model-config configs/zeroshot.yaml`.
+
+20. [x] Load the chosen base model (Qwen2.5-1.5B-Instruct; justified in `configs/zeroshot.yaml`).
+21. [x] Generate one pseudo-document per DL 2019 query (128-token cap, deterministic greedy decoding).
+22. [x] Decoding justified: greedy `do_sample=false` (deterministic → reproducible); temperature/top-p inactive at eval (documented in `configs/zeroshot.yaml`).
+23. [x] Build reformulated topics TSV → BM25 → trec_eval, wired in `src/run_eval.py`.
+24. [ ] Record Stage 1 results (MAP, nDCG@10, Recall@1000) — fill the table after the cluster run.
 
 ## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)
 

@@ -1,0 +1,27 @@
+# ============================================================================
+# Stage 1 — zero-shot baseline configuration.
+#
+# Model choice (justified for the report):
+#   Qwen2.5-1.5B-Instruct. The brief suggests 0.5B/1.5B Qwen or gemma-3-1b-it.
+#   On the A6000 (49 GB) the 1.5B model trains and generates comfortably, and it
+#   produces noticeably more coherent pseudo-documents than the 0.5B, which
+#   matters because pseudo-doc quality drives BM25 expansion quality. It is an
+#   instruct model, so we wrap the verbatim prompt in its chat template.
+#
+# Decoding (justified):
+#   The brief requires evaluation-time generation to be deterministic or
+#   seed-fixed. We use GREEDY decoding (do_sample=false) — the most reproducible
+#   choice — so temperature/top-p are inactive at eval time. Output is capped at
+#   128 new tokens per the brief. (Stage 3 switches to sampling for diversity.)
+# ============================================================================
+tag: zeroshot
+model: Qwen/Qwen2.5-1.5B-Instruct
+checkpoint: null          # null = use the base model (no fine-tuning)
+seed: 42
+
+decode:
+  do_sample: false        # deterministic greedy decoding for eval
+  max_new_tokens: 128     # brief: cap generated passage at 128 output tokens
+  temperature: 1.0        # inactive when do_sample=false
+  top_p: 1.0              # inactive when do_sample=false
+  dtype: bfloat16

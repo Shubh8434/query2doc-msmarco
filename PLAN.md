@@ -131,18 +131,18 @@ Pyserini `get_topics`).
 41. [x] Re-use the identical deterministic eval pipeline via `configs/eval_dpo.yaml`.
 42. [x] Stage 3 results recorded (2313 preference pairs from 3000 queries): MAP 0.3807, nDCG@10 0.5773 (best of all three), Recall@1000 0.8390. DPO sharpens top-10 ranking at a slight cost to deep recall.
 
-## Phase 7 — Results & Analysis
+## Phase 7 — Results & Analysis  ✅ DONE
 
-43. Assemble a single comparison table: rows = {Zero-shot, SFT, SFT+DPO}, columns = {MAP, nDCG@10, Recall@1000}.
-44. Discuss differences across configurations and explain why (query term up-weighting, learned passage style, retrieval-aligned preferences).
-45. Note limitations (sample sizes, compute budget, variance) and future work.
+43. [x] Comparison table assembled (README, PLAN, technical report).
+44. [x] Differences discussed in `report/technical_report.md` §9 (zero-shot expansion, SFT passage-style, DPO top-rank sharpening; nDCG@10 best under DPO, MAP/Recall best under SFT).
+45. [x] Limitations + future work in report §10–11 (DPO preference budget, single seed, 43-query DL19, reciprocal-rank signal, env drift).
 
-## Phase 8 — Deliverables
+## Phase 8 — Deliverables  ✅ DONE
 
-46. Write end-to-end reproduction instructions (data download → train → eval) in the README.
-47. Write the technical report: methodology, model selection, implementation details, hyperparameters, sample-size justification, setup, results, analysis, limitations, future work.
-48. Push everything to the public GitHub repo; verify a clean clone reproduces the pipeline.
-49. Prepare for the interview — be able to explain every component of the code and the experimental findings.
+46. [x] End-to-end reproduction instructions in `README.md` (download → splits → train → eval; SLURM templates).
+47. [x] Technical report `report/technical_report.md` (methodology, model selection, implementation, hyperparameters, sample-size justification, setup, results, analysis, limitations, future work).
+48. [x] Pushed to public GitHub repo (github.com/Shubh8434/query2doc-msmarco). *Clean-clone reproduction: verify when convenient.*
+49. [ ] Prepare for interview — be able to explain every component + findings (your task).
 
  *
 

@@ -2,8 +2,8 @@
 #SBATCH --job-name=q2d-dpo
 #SBATCH --partition=gpunodes
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=RTX_4090         # DPO holds policy+ref model -> prefer >=24GB
-#SBATCH --cpus-per-task=4
+#SBATCH --constraint=RTX_4090         # >=24GB; override e.g. --constraint=RTX_A6000
+#SBATCH --cpus-per-task=8             # more threads for BM25 candidate scoring + eval
 #SBATCH --mem=24G
 #SBATCH --time=2-00:00:00             # DPO (sampling + BM25 scoring + train) is heavier
 #SBATCH --output=runs/slurm-%x-%j.out
@@ -32,10 +32,11 @@ python scripts/verify_env.py
 
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-# --- Stage 3: build retrieval-feedback preference pairs, then DPO-train ---
+# --- Stage 3 end-to-end: build pairs -> DPO train -> evaluate on DL19 ---
 # (1) sample candidates + BM25-score -> pairs.dpo.jsonl
 python -m src.build_dpo_pairs --config configs/dpo.yaml
 # (2) DPO train from the SFT checkpoint
-python -m src.train_dpo \
-  --config configs/dpo.yaml \
-  "$@"
+python -m src.train_dpo --config configs/dpo.yaml
+# (3) evaluate the resulting model on TREC DL 2019 (writes metrics.json)
+python -m src.run_eval --model-config configs/eval_dpo.yaml \
+  --threads "${SLURM_CPUS_PER_TASK:-8}"

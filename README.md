@@ -295,7 +295,7 @@ graded judgments directly.
 
 | Configuration | MAP | nDCG@10 | Recall@1000 |
 |---------------|-----|---------|-------------|
-| Zero-shot     | TBD | TBD     | TBD         |
+| Zero-shot     | 0.3698 | 0.5671 | 0.8384   |
 | SFT           | TBD | TBD     | TBD         |
 | SFT + DPO     | TBD | TBD     | TBD         |
 

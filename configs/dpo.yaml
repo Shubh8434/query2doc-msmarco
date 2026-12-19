@@ -1,0 +1,49 @@
+# ============================================================================
+# Stage 3 — Direct Preference Optimization with retrieval feedback.
+#
+# Starts from the SFT checkpoint and optimizes the model to prefer pseudo-docs
+# that retrieve the gold passage BETTER under BM25.
+#
+# PREFERENCE CRITERION (explicit, per the brief):
+#   score(candidate) = reciprocal rank of the gold passage in the top-`rank_cutoff`
+#   BM25 hits for the Query2Doc-reformulated query (0 if not retrieved).
+#   chosen = highest reciprocal rank, rejected = lowest.
+#
+# DEGENERATE-CASE HANDLING (explicit, per the brief):
+#   If all N candidates tie on reciprocal rank — including when NONE retrieve the
+#   gold passage (all 0) or ALL retrieve it equally — there is no usable signal,
+#   so the query is SKIPPED. Otherwise best-vs-worst forms the pair.
+#
+# Sizes (justified): DPO is the expensive stage (N generations + N BM25 runs per
+# query). We start with 3000 DPO queries x 6 candidates; this is a deliberate
+# compute trade-off and is config-driven for scaling up.
+# ============================================================================
+tag: dpo
+model: Qwen/Qwen2.5-1.5B-Instruct
+sft_checkpoint: ${Q2D_CACHE_ROOT}/models/sft     # LoRA adapter from Stage 2
+seed: 42
+dtype: bfloat16
+
+pairs:
+  num_queries: 3000        # DPO queries to process (from the disjoint DPO split)
+  n_candidates: 6          # sampled pseudo-docs per query
+  temperature: 0.9         # sampling for diverse candidates (Stage 3 needs sampling)
+  top_p: 0.95
+  rank_cutoff: 100         # search depth when computing reciprocal rank
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  epochs: 1
+  per_device_batch_size: 4   # DPO holds chosen+rejected; keep modest (fits 24GB 4090)
+  grad_accum: 4              # effective batch = 16
+  lr: 5.0e-6                 # DPO uses a much smaller LR than SFT
+  scheduler: cosine
+  beta: 0.1                  # DPO KL strength (standard default)
+  max_length: 640
+  max_prompt_length: 128
+  logging_steps: 10

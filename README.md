@@ -282,6 +282,39 @@ overfitting.
 
 ---
 
+## Phase 6 — Stage 3: DPO with retrieval feedback
+
+Starting from the SFT checkpoint, optimize the model to prefer pseudo-docs that retrieve the gold
+passage better under BM25.
+
+```bash
+# build pairs + DPO-train (4090), then eval
+sbatch scripts/slurm/train_dpo.sbatch
+#   or step by step:
+python -m src.build_dpo_pairs --config configs/dpo.yaml    # sample + BM25-score -> pairs.dpo.jsonl
+python -m src.train_dpo        --config configs/dpo.yaml   # DPOTrainer from the SFT checkpoint
+python -m src.run_eval --model-config configs/eval_dpo.yaml --threads 8
+```
+
+**Preference criterion (explicit).** For each DPO query we sample N=6 candidate pseudo-docs
+(temperature 0.9, top-p 0.95), reformulate each, and run BM25. A candidate's score is the
+**reciprocal rank** of the gold passage in the top-100 hits (0 if absent). **Chosen** = highest
+reciprocal rank, **rejected** = lowest — i.e. the generation that retrieves the gold passage nearer
+the top is preferred.
+
+**Degenerate-case handling (explicit).** If all N candidates tie on reciprocal rank — including when
+none retrieve the gold passage (all 0) or all retrieve it equally — there is no usable preference
+signal, so the query is **skipped**. Otherwise the pair is best-vs-worst.
+
+**Efficiency.** Candidate scoring uses an in-process `LuceneSearcher` (index loaded once) rather than
+a subprocess per candidate. DPO trains a LoRA adapter on top of the merged SFT model; the final merged
+model is saved to `$Q2D_CACHE_ROOT/models/dpo` and evaluated with the identical deterministic pipeline.
+
+**Sizes (justified).** DPO is the expensive stage (N generations + N BM25 runs per query), so we start
+with 3000 queries × 6 candidates — a deliberate compute trade-off, config-driven for scaling up.
+
+---
+
 ## Reproduction (end-to-end)
 
 Full training + evaluation instructions are filled in as each phase lands. High level:

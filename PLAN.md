@@ -113,19 +113,23 @@ Pyserini `get_topics`).
 30. [x] Re-use the identical eval pipeline via `configs/eval_sft.yaml` (run_eval loads base + merges adapter).
 31. [x] Stage 2 results recorded: MAP 0.3822, nDCG@10 0.5710, Recall@1000 0.8512 (improves on zero-shot across all three).
 
-## Phase 6 — Stage 3: DPO with Retrieval Feedback
+## Phase 6 — Stage 3: DPO with Retrieval Feedback  🟡 CODE READY (run on 4090)
 
-32. Start from the SFT checkpoint; use the disjoint DPO query set.
-33. For each DPO query, sample multiple candidate pseudo-documents (sampling on, diverse).
-34. Run BM25 retrieval for each candidate.
-35. Score each candidate by rank of the known relevant passage (e.g. within Top-10).
-36. Define and state the preference criterion explicitly (e.g. reciprocal rank / rank position).
-37. Define and state handling for degenerate cases (all candidates succeed, or none do — skip or synthesize pairs).
-38. Form preference pairs: stronger-retrieval candidate = chosen, weaker = rejected.
-39. Train with DPO (TRL DPOTrainer), logging hyperparameters (β, LR, epochs).
-40. Save the DPO checkpoint.
-41. Re-run the identical eval pipeline (deterministic decoding at eval time).
-42. Record Stage 3 results.
+> **Code:** `src/build_dpo_pairs.py` (preference pairs) + `src/train_dpo.py` (DPOTrainer),
+> `configs/dpo.yaml`, `configs/eval_dpo.yaml`. Run: `sbatch scripts/slurm/train_dpo.sbatch` (builds
+> pairs then trains), eval `python -m src.run_eval --model-config configs/eval_dpo.yaml`.
+
+32. [x] Start from the SFT checkpoint (merged), use the disjoint DPO query split.
+33. [x] Sample N=6 candidate pseudo-docs per query (sampling, temp 0.9 / top-p 0.95).
+34. [x] BM25 retrieval per candidate via in-process LuceneSearcher (index loaded once).
+35. [x] Score each candidate by rank of the gold passage (top-100 search).
+36. [x] **Preference criterion (stated):** reciprocal rank of the gold passage; chosen = highest RR, rejected = lowest RR.
+37. [x] **Degenerate handling (stated):** if all candidates tie on RR (incl. all-fail at 0 or all-equal), there is no signal → SKIP the query; else best-vs-worst.
+38. [x] Form pairs (chosen = stronger retrieval, rejected = weaker) → `pairs.dpo.jsonl`.
+39. [x] Train with TRL `DPOTrainer` (β=0.1, lr 5e-6, 1 epoch; LoRA on top of merged SFT).
+40. [x] Save merged DPO model to `$Q2D_CACHE_ROOT/models/dpo`.
+41. [x] Re-use the identical deterministic eval pipeline via `configs/eval_dpo.yaml`.
+42. [ ] Record Stage 3 results after the cluster run.
 
 ## Phase 7 — Results & Analysis
 

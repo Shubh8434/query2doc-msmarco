@@ -93,3 +93,32 @@ def run_and_evaluate(topics_tsv: str, out_run: str, *, threads: int = 16) -> dic
     """Full pipeline: BM25 search over topics -> trec_eval -> metrics dict."""
     run_bm25(topics_tsv, out_run, threads=threads)
     return evaluate(out_run)
+
+
+# --- in-process search (for Stage 3 DPO candidate scoring) ------------------
+# Scoring thousands of candidate pseudo-docs via the CLI would spawn a JVM per
+# call. Instead we load the prebuilt index ONCE with LuceneSearcher and reuse it.
+_SEARCHER = None
+
+
+def get_searcher():
+    """Lazily load (and cache) the prebuilt BM25 index with k1=0.9, b=0.4."""
+    global _SEARCHER
+    if _SEARCHER is None:
+        from pyserini.search.lucene import LuceneSearcher
+        _SEARCHER = LuceneSearcher.from_prebuilt_index(INDEX)
+        _SEARCHER.set_bm25(K1, B)
+    return _SEARCHER
+
+
+def reciprocal_rank(reformulated_query: str, gold_pid: str, *, k: int = 100) -> float:
+    """Reciprocal rank of the gold passage for a reformulated query.
+
+    Returns 1/rank if gold_pid appears in the top-k BM25 hits, else 0.0.
+    This is the Stage-3 DPO preference signal (retrieval feedback)."""
+    searcher = get_searcher()
+    hits = searcher.search(reformulated_query, k=k)
+    for i, h in enumerate(hits, start=1):
+        if h.docid == gold_pid:
+            return 1.0 / i
+    return 0.0

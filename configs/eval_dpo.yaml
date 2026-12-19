@@ -1,0 +1,19 @@
+# ============================================================================
+# Evaluate the Stage 3 (SFT + DPO) model on TREC DL 2019.
+#
+# train_dpo.py saves a FULL merged model (base + SFT + DPO) to
+# $Q2D_CACHE_ROOT/models/dpo, so we load it directly as `model` with no adapter.
+# Same deterministic eval pipeline as zero-shot / SFT (src/run_eval.py).
+# ============================================================================
+tag: dpo
+# Full merged model dir produced by train_dpo.py (expanded by run_eval).
+model: ${Q2D_CACHE_ROOT}/models/dpo
+checkpoint: null            # already merged; no separate adapter
+seed: 42
+
+decode:
+  do_sample: false          # deterministic greedy decoding for eval
+  max_new_tokens: 128
+  temperature: 1.0
+  top_p: 1.0
+  dtype: bfloat16

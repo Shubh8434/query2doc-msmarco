@@ -30,7 +30,12 @@ nvidia-smi -L || true
 source scripts/activate_cslab.sh
 python scripts/verify_env.py
 
-# --- DPO training (src/train_dpo.py is added in Phase 6) ---
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+# --- Stage 3: build retrieval-feedback preference pairs, then DPO-train ---
+# (1) sample candidates + BM25-score -> pairs.dpo.jsonl
+python -m src.build_dpo_pairs --config configs/dpo.yaml
+# (2) DPO train from the SFT checkpoint
 python -m src.train_dpo \
   --config configs/dpo.yaml \
   "$@"

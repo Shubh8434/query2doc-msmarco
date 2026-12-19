@@ -69,7 +69,7 @@ def main() -> int:
 
     cfg = _load_yaml(args.model_config)
     tag = cfg.get("tag", "run")
-    model = cfg["model"]
+    model = os.path.expandvars(os.path.expanduser(cfg["model"]))
     checkpoint = cfg.get("checkpoint")  # None => zero-shot base; else LoRA adapter dir
     if checkpoint:
         checkpoint = os.path.expandvars(os.path.expanduser(checkpoint))

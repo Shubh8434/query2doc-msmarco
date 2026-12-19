@@ -1,0 +1,29 @@
+# ============================================================================
+# Query2Doc MS MARCO — BASE Python dependencies (platform-independent).
+#
+# Do NOT list torch here: the correct torch wheel depends on the machine.
+#   - UofT CS SLURM cluster (Linux + NVIDIA): install a CUDA wheel first.
+#       see scripts/setup_env_cslab.sh  (auto-detects CUDA version)
+#   - Local dev on Apple Silicon (arm64): default/MPS wheel.
+#       see scripts/setup_env.sh
+# After torch is installed, install this file with:  pip install -r requirements.txt
+# ============================================================================
+
+# ---- Retrieval / evaluation ----
+pyserini>=1.2.0          # BM25 search + trec_eval; pulls Anserini (needs Java 21)
+
+# ---- HuggingFace stack: models, SFT, DPO ----
+transformers>=4.44
+datasets>=2.20
+accelerate>=0.33
+peft>=0.12               # LoRA / QLoRA adapters (fits laptop/mid-range GPUs)
+trl>=0.9                 # SFTTrainer + DPOTrainer
+bitsandbytes>=0.43 ; platform_system == "Linux"   # 4-bit QLoRA (CUDA only; skipped on macOS)
+
+# ---- Utilities ----
+sentencepiece            # tokenizers for Qwen/Gemma
+numpy
+pandas                   # results table assembly
+tqdm                     # progress bars
+pyyaml                   # experiment configs
+huggingface_hub          # model/data download

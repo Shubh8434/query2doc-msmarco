@@ -1,0 +1,40 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# ---- Virtual envs ----
+.venv/
+venv/
+env/
+
+# ---- Assignment brief (do not publish in a public repo) ----
+Coding Project.pdf
+
+# ---- Large data / artifacts (do NOT commit) ----
+data/raw/
+data/processed/
+models/
+runs/
+*.tar.gz
+*.gz
+*.tsv
+*.jsonl
+*.ckpt
+*.safetensors
+*.bin
+
+# Keep folder placeholders even though contents are ignored
+!**/.gitkeep
+
+# ---- Caches ----
+.cache/
+~/.cache/pyserini/
+hf_cache/
+.DS_Store
+
+# ---- Logs ----
+*.log
+wandb/

@@ -1,0 +1,22 @@
+# ============================================================================
+# Conda environment for the Query2Doc MS MARCO assignment.
+#
+# Creates a Python 3.12 env with OpenJDK 21 (both required by Pyserini/Anserini)
+# and installs faiss via conda (cleaner than pip on Apple Silicon arm64).
+# Python-only / HF packages are installed afterward via pip (requirements.txt).
+#
+# Usage:
+#   conda env create -f environment.yml
+#   conda activate query2doc
+#   pip install -r requirements.txt
+# ============================================================================
+name: query2doc
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - openjdk=21        # Anserini/Lucene requires Java 21
+  - faiss-cpu         # conda build works on arm64; skip if dense retrieval unused
+  - pip
+  - pip:
+      - -r requirements.txt

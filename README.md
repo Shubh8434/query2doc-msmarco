@@ -1,0 +1,217 @@
+# Lightweight LLM Fine-Tuning for Query Expansion on MS MARCO
+
+Query expansion for sparse (BM25) retrieval with a lightweight open-weight LLM, following
+[Query2Doc](https://arxiv.org/abs/2303.07678). An LLM generates a pseudo-document that answers a
+query; the pseudo-document is appended to the (up-weighted) original query and retrieved with BM25.
+
+The project compares three configurations on **TREC DL 2019**:
+
+1. **Zero-shot** — base model, no fine-tuning.
+2. **SFT** — supervised fine-tuning (query → judged-relevant passage).
+3. **SFT + DPO** — Direct Preference Optimization with a retrieval-based preference signal.
+
+See [`PLAN.md`](PLAN.md) for the full line-by-line execution plan.
+
+---
+
+## Repository layout
+
+```
+.
+├── src/                      # package: prompt, retrieval, generation, data, training (per phase)
+├── scripts/
+│   ├── setup_env_cslab.sh    # CS cluster: venv + CUDA torch + pyserini + local JDK21
+│   ├── activate_cslab.sh     # source in every cluster job (venv + Java 21 + scratch caches)
+│   ├── scratch.sh            # resolve /scratch expiry dir, export HF/Pyserini cache paths
+│   ├── setup_env.sh          # local dev: conda env (Apple Silicon / generic)
+│   ├── verify_env.py         # checks Python 3.12, torch+GPU, HF stack, Java 21, Pyserini
+│   └── slurm/                # sbatch templates (train_sft, train_dpo, eval_dl19) + interactive
+├── data/
+│   ├── raw/                  # downloaded MS MARCO files (git-ignored; staged to scratch on cluster)
+│   └── processed/            # SFT/DPO splits, reformulated topics (git-ignored)
+├── runs/                     # BM25 run files + SLURM logs (git-ignored)
+├── models/                   # SFT / DPO checkpoints (git-ignored)
+├── report/                   # technical report
+├── requirements.txt          # base deps (torch installed separately per platform)
+├── environment.yml           # local conda env
+└── PLAN.md
+```
+
+---
+
+## Requirements
+
+- **Python 3.12** and **Java 21** (both required by Pyserini/Anserini).
+- An NVIDIA GPU for fine-tuning. Training and evaluation run on the **UofT CS SLURM cluster**
+  (`gpunodes` partition). The local machine is used only to edit code and push to Git.
+
+> **Note on compute budget.** Full MS MARCO has ~500K training queries. On a single mid-range cluster
+> GPU, both SFT and DPO use a justified *subset* of queries (the brief lets you choose the sample
+> size). Rationale and exact counts are documented in the report.
+
+---
+
+## Running on the UofT CS SLURM cluster (primary target)
+
+Training and evaluation are designed for the department's SLURM cluster. See
+[`scripts/slurm/README.md`](scripts/slurm/README.md) for the GPU/VRAM table and job templates, and the
+[CSLab SLURM docs](https://support.cs.toronto.edu/systems/slurmresource.html).
+
+**Key facts the scripts are built around:**
+- Submit jobs from a login host (`comps0.cs` … `comps3.cs`) to the **`gpunodes`** partition; each GPU
+  node has a **single GPU**.
+- Pick a GPU by VRAM with `--constraint`: `RTX_A6000` (49GB), `RTX_4090` (24GB), `RTX_A4500` (20GB,
+  often idle), `RTX_A4000` (16GB), `RTX_A2000` (12GB), `RTX_2080`/`RTX_2070` (8GB).
+- Defaults with a GPU are tiny (1 core / 1 GB / 12 h). Always request cores, RAM, and time; **max wall
+  time is 5 days**. GPU time is billed at 16× CPU, so free it promptly.
+- The CS lab recommends **Python venvs** (not conda), so the cluster setup uses `python -m venv`.
+- Large data (MS MARCO corpus, BM25 index, model weights) goes to **expiring scratch space**
+  (`/scratch/scratch-space/expires-*`), never your quota-limited home.
+
+### One-time setup (on a GPU node)
+
+```bash
+# from a comps login host, grab an interactive GPU shell:
+bash scripts/slurm/interactive_gpu.sh            # defaults: RTX_A4500, 4 cores, 32G, 2h
+
+# inside the interactive shell, at the project root:
+bash scripts/setup_env_cslab.sh                  # venv + CUDA torch + pyserini + local JDK21
+source scripts/activate_cslab.sh                 # venv + JAVA_HOME + scratch caches
+python scripts/verify_env.py                     # expect all green
+```
+
+`setup_env_cslab.sh` auto-detects the CUDA version from `nvidia-smi` and installs the matching PyTorch
+wheel, then provisions a local OpenJDK 21 if the node lacks Java 21. `verify_env.py` reports the
+Python/PyTorch versions and accelerator, and confirms Pyserini imports with Java 21 reachable.
+
+### Submitting training / evaluation jobs
+
+```bash
+sbatch scripts/slurm/train_sft.sbatch                         # Stage 2 (SFT)
+sbatch --constraint=RTX_4090 scripts/slurm/train_dpo.sbatch   # Stage 3 (DPO)
+sbatch scripts/slurm/eval_dl19.sbatch --model-config configs/zeroshot.yaml
+```
+
+Every job sources `scripts/activate_cslab.sh`, so the venv, Java 21, and scratch caches are set up
+automatically. Logs land in `runs/slurm-<jobname>-<jobid>.{out,err}`.
+
+> **Do not** use `--get-user-env` or `--export=ALL,VAR=VALUE` in sbatch on this cluster — both break
+> job startup. The templates deliberately avoid them.
+
+---
+
+## Local development (optional, no GPU training)
+
+For editing and quick CPU-only checks on a laptop (the repo was bootstrapped on Apple Silicon), a
+conda env is provided. **Fine-tuning is not expected to run here** — use the cluster.
+
+```bash
+bash scripts/setup_env.sh        # conda env 'query2doc' (python 3.12 + openjdk 21 + faiss)
+conda activate query2doc
+python scripts/verify_env.py     # reports MPS/CUDA/CPU accelerator
+```
+
+`verify_env.py` is platform-agnostic: it reports whichever accelerator is present (CUDA on the
+cluster, MPS on Apple Silicon, else CPU) and verifies Pyserini + Java 21.
+
+---
+
+## Data — MS MARCO (terms & conditions)
+
+**You must agree to the MS MARCO terms and conditions before downloading the data.** The MS MARCO
+Passage collection is released under its own license; review and accept it on the official MS MARCO
+site before running any download step.
+
+Files used for fine-tuning (Stages 2 and 3), tab-separated:
+
+| File       | Fields (in order)                 |
+|------------|-----------------------------------|
+| Collection | `passage_id`, `passage_text`      |
+| Queries    | `qid`, `query_text`               |
+| Qrels      | `qid`, `0`, `doc_id`, `label`     |
+
+In the qrels, column 2 (`0`) is the unused TREC iteration field, `doc_id` is the `passage_id` from the
+collection, and every `label` is `1` (that passage is judged relevant for the `qid`). Evaluation uses
+**TREC DL 2019** passage topics and qrels (`dl19-passage`), loaded through Pyserini.
+
+### Phase 1 — download & verify
+
+Run on a node with internet (a `gpunode` or a `comps` host), with the environment active so data
+lands on **scratch** (`$Q2D_DATA_DIR`), not your home quota:
+
+```bash
+source scripts/activate_cslab.sh
+
+# download MS MARCO V1 (collection + train queries + train qrels) -> $Q2D_DATA_DIR/raw
+# the T&C gate requires explicit acknowledgement:
+Q2D_ACCEPT_MSMARCO_TERMS=1 bash scripts/download_data.sh
+
+# verify files + Pyserini resources (also triggers the prebuilt index download)
+python scripts/verify_data.py
+```
+
+- `download_data.sh` is **resumable** (`curl -C -` with `.done` markers) and extracts
+  `collection.tsv`, `queries.train.tsv`, and `qrels.train.tsv`. It refuses to run unless
+  `Q2D_ACCEPT_MSMARCO_TERMS=1` is set.
+- The **TREC DL 2019** eval topics/qrels (`dl19-passage`) and the prebuilt BM25 index
+  (`msmarco-v1-passage`) are **not** downloaded by the script — Pyserini fetches them automatically
+  on first use, into `PYSERINI_CACHE` on scratch. `verify_data.py` forces that fetch and runs a probe
+  query so the index is cached before any job needs it.
+- `verify_data.py` checks column formats (hard requirement) and row counts (≈ 8.84M passages, ≈ 808K
+  train queries, ≈ 532K train qrels; 43 DL19 topics), and confirms every sampled train qrel label is 1.
+
+> **Scratch expiry.** The BM25 index is multi-GB and lives on scratch, which rotates (~15 days). If
+> your scratch dir lapses, re-run `verify_data.py` to re-fetch, or re-stage onto a newer dir.
+
+---
+
+## Reproduction (end-to-end)
+
+Full training + evaluation instructions are filled in as each phase lands. High level:
+
+```
+Phase 1  download MS MARCO + load TREC DL 2019
+Phase 2  build disjoint SFT / DPO query splits
+Phase 3  retrieval + eval harness (prompt, Query2Doc reformulation, BM25, trec_eval)
+Phase 4  Stage 1 — zero-shot baseline
+Phase 5  Stage 2 — SFT
+Phase 6  Stage 3 — SFT + DPO (retrieval feedback)
+Phase 7  results table + analysis
+```
+
+### Retrieval & evaluation reference (Appendix A)
+
+```bash
+# BM25 run on the reformulated topics file
+python -m pyserini.search.lucene \
+  --threads 16 --batch-size 128 \
+  --index msmarco-v1-passage \
+  --topics reformulated_queries.tsv \
+  --output run.msmarco-v1-passage.bm25-default.dl19.txt \
+  --bm25 --k1 0.9 --b 0.4
+
+# Evaluation (qrels reference 'dl19-passage' stays unchanged)
+python -m pyserini.eval.trec_eval -c -l 2 -m map          dl19-passage run.msmarco-v1-passage.bm25-default.dl19.txt
+python -m pyserini.eval.trec_eval -c    -m ndcg_cut.10    dl19-passage run.msmarco-v1-passage.bm25-default.dl19.txt
+python -m pyserini.eval.trec_eval -c -l 2 -m recall.1000  dl19-passage run.msmarco-v1-passage.bm25-default.dl19.txt
+```
+
+MAP and Recall pass `-l 2` to binarize graded judgments at relevance grade ≥ 2; nDCG@10 uses the
+graded judgments directly.
+
+---
+
+## Results
+
+| Configuration | MAP | nDCG@10 | Recall@1000 |
+|---------------|-----|---------|-------------|
+| Zero-shot     | TBD | TBD     | TBD         |
+| SFT           | TBD | TBD     | TBD         |
+| SFT + DPO     | TBD | TBD     | TBD         |
+
+---
+
+## License / attribution
+
+MS MARCO data is subject to its own terms and license. This repository's code is for the assignment;
+model weights follow their respective open-weight licenses (e.g. Qwen2.5, Gemma).

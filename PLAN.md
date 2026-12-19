@@ -1,0 +1,168 @@
+# Execution Plan — Lightweight LLM Fine-Tuning for Query Expansion on MS MARCO
+
+**Assignment:** Design, implement, and evaluate a lightweight open-weight LLM for query expansion  
+in sparse (BM25) retrieval, following Query2Doc. Compare three configurations: zero-shot, SFT, and  
+SFT + DPO (with a retrieval-based preference signal).
+
+**Deadline:** December 25, 2026, 11:59 PM
+
+**Priority (per the brief):** methodological soundness, reproducibility, implementation quality, and  
+depth of analysis — *over* absolute retrieval effectiveness.
+
+ *
+
+## Fixed Specifications (do not deviate)
+
+| Item | Specification |
+| --- | --- |
+| Model | One lightweight open-weight LLM trainable on a laptop GPU (e.g. Qwen2.5-0.5B-Instruct, Qwen2.5-1.5B-Instruct, gemma-3-1b-it). Justify the choice vs. compute budget. |
+| Training data | MS MARCO Passage V1 corpus, ~500K training queries, training qrels. |
+| Eval data | TREC Deep Learning 2019 (passage task) queries + qrels (`dl19-passage`). |
+| Retrieval tooling | Pyserini with prebuilt BM25 index `msmarco-v1-passage`. |
+| Prompt (verbatim) | `Write a passage that answers the given query:\nQuery: {query_text}\nPassage:` |
+| Generation | Cap at 128 output tokens. Eval generation deterministic/seed-fixed. Stage 3 requires sampling for diverse candidates. |
+| Query2Doc construction | `reformulated_query = (original_query × 5) + pseudo_passage` |
+| Topics file format | Tab-separated, one query per line: `<qid>\t<reformulated_query>` |
+| BM25 params | `--k1 0.9 --b 0.4`, rankings to depth 1000 |
+| Metrics | MAP (`-l 2`), nDCG@10 (graded), Recall@1000 (`-l 2`) |
+
+ *
+
+## Phase 0 — Setup & Environment ✅ DONE
+
+> **Compute target: UofT CS SLURM cluster** (`gpunodes` partition; one NVIDIA GPU per node —  
+> A6000 49GB / 4090 24GB / A4500 20GB / A4000 16GB / A2000 12GB / 2070-2080 8GB). The local machine  
+> is **dev-only** (edit + Git). The lab recommends Python **venv** (not conda); jobs run via  
+> `srun`/`sbatch`; max wall time 5 days; GPU billed 16× CPU; large data lives in expiring  
+> `/scratch/scratch-space/expires-*`. See `scripts/slurm/README.md`.
+
+1. Repo structure created (src/, scripts/, scripts/slurm/, data/{raw,processed}/, runs/, models/, report/) + .gitignore.
+2. Environments: cluster venv via scripts/setup_env_cslab.sh (Python 3.12 + local OpenJDK 21); local conda via scripts/setup_env.sh / environment.yml.
+3. Dependencies pinned: requirements.txt (base: pyserini, transformers, peft, trl, datasets, accelerate, bitsandbytes[Linux]); torch installed separately per platform (CUDA wheel on cluster, MPS wheel locally).
+4. GPU/env verification: scripts/verify_env.py (Python 3.12, torch + accelerator CUDA/MPS/CPU, HF stack, Java 21, Pyserini). SLURM templates in scripts/slurm/ (train_sft, train_dpo, eval_dl19, interactive_gpu); caches routed to scratch via scripts/scratch.sh + scripts/activate_cslab.sh.
+5. Agree to the MS MARCO terms and conditions before downloading data (action required at Phase 1 start).
+
+## Phase 1 — Data Acquisition  🟡 SCRIPTED (run on cluster)
+
+> **Scripted:** `scripts/download_data.sh` (resumable, T&C-gated) downloads into `$Q2D_DATA_DIR/raw`
+> on scratch; `scripts/verify_data.py` validates files + Pyserini resources. Run after
+> `source scripts/activate_cslab.sh`, with `Q2D_ACCEPT_MSMARCO_TERMS=1`.
+
+6. [x] Download MS MARCO Passage V1 collection (passage_id, passage_text) -> collection.tsv (~8.84M).
+7. [x] Download MS MARCO training queries (qid, query_text) -> queries.train.tsv (~808K).
+8. [x] Download MS MARCO training qrels (qid, 0, doc_id, label=1) -> qrels.train.tsv (~532K).
+9. [x] Confirm Pyserini's prebuilt BM25 index msmarco-v1-passage downloads/loads (probe search in verify_data.py).
+10. [x] Load TREC DL 2019 passage topics and qrels via Pyserini (dl19-passage, 43 topics).
+
+> Steps 6-10 are scripted and ready. Mark data **verified** only after `verify_data.py` passes on the node
+> (the actual download + index fetch happen there, not on the dev laptop).
+
+## Phase 2 — Data Splitting (critical for validity)
+
+11. Partition training queries into disjoint sets: SFT set, DPO set, (optional dev set).
+12. Ensure none overlap with the TREC DL 2019 evaluation queries.
+13. Justify the chosen sample sizes for SFT and DPO (compute budget vs. coverage).
+
+## Phase 3 — Retrieval/Eval Harness (build once, reuse everywhere)
+
+14. Implement the verbatim prompt template.
+15. Implement Query2Doc construction: (original_query × 5) + pseudo_passage.
+16. Write reformulated topics to a TSV file: <qid>\t<reformulated_query>.
+17. Implement the Pyserini BM25 search call (--index msmarco-v1-passage, --k1 0.9 --b 0.4, depth 1000).
+18. Implement the three trec_eval calls: MAP (-l 2), nDCG@10 (graded), Recall@1000 (-l 2).
+19. Smoke-test the harness with the built-in dl19-passage topics to confirm a baseline BM25 number.
+
+## Phase 4 — Stage 1: Zero-Shot Baseline
+
+20. Load the chosen base model — justify the model choice.
+21. Generate one pseudo-document per DL 2019 query (128-token cap, deterministic/seed-fixed decoding).
+22. Justify decoding params (temperature, top-p) used at eval time.
+23. Build reformulated topics TSV → run BM25 → run trec_eval.
+24. Record Stage 1 results (MAP, nDCG@10, Recall@1000).
+
+## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)
+
+25. Build SFT training data: input = prompt-wrapped query, target = a judged-relevant passage for that query.
+26. Wrap training inputs in the same prompt template used at inference (train/infer consistency).
+27. Fine-tune the model on the SFT set (LoRA/QLoRA recommended for laptop GPU).
+28. Log and justify hyperparameters (LR, epochs, batch size, LoRA rank) and training sample size.
+29. Save the SFT checkpoint.
+30. Re-run the identical eval pipeline (generate → reformulate → BM25 → trec_eval).
+31. Record Stage 2 results.
+
+## Phase 6 — Stage 3: DPO with Retrieval Feedback
+
+32. Start from the SFT checkpoint; use the disjoint DPO query set.
+33. For each DPO query, sample multiple candidate pseudo-documents (sampling on, diverse).
+34. Run BM25 retrieval for each candidate.
+35. Score each candidate by rank of the known relevant passage (e.g. within Top-10).
+36. Define and state the preference criterion explicitly (e.g. reciprocal rank / rank position).
+37. Define and state handling for degenerate cases (all candidates succeed, or none do — skip or synthesize pairs).
+38. Form preference pairs: stronger-retrieval candidate = chosen, weaker = rejected.
+39. Train with DPO (TRL DPOTrainer), logging hyperparameters (β, LR, epochs).
+40. Save the DPO checkpoint.
+41. Re-run the identical eval pipeline (deterministic decoding at eval time).
+42. Record Stage 3 results.
+
+## Phase 7 — Results & Analysis
+
+43. Assemble a single comparison table: rows = {Zero-shot, SFT, SFT+DPO}, columns = {MAP, nDCG@10, Recall@1000}.
+44. Discuss differences across configurations and explain why (query term up-weighting, learned passage style, retrieval-aligned preferences).
+45. Note limitations (sample sizes, compute budget, variance) and future work.
+
+## Phase 8 — Deliverables
+
+46. Write end-to-end reproduction instructions (data download → train → eval) in the README.
+47. Write the technical report: methodology, model selection, implementation details, hyperparameters, sample-size justification, setup, results, analysis, limitations, future work.
+48. Push everything to the public GitHub repo; verify a clean clone reproduces the pipeline.
+49. Prepare for the interview — be able to explain every component of the code and the experimental findings.
+
+ *
+
+## Reference Commands (Appendix A)
+
+**BM25 run:**
+
+```bash
+python -m pyserini.search.lucene \
+  --threads 16 --batch-size 128 \
+  --index msmarco-v1-passage \
+  --topics reformulated_queries.tsv \
+  --output run.msmarco-v1-passage.bm25-default.dl19.txt \
+  --bm25 --k1 0.9 --b 0.4
+```
+
+**Evaluation:**
+
+```bash
+python -m pyserini.eval.trec_eval -c -l 2 -m map dl19-passage \
+  run.msmarco-v1-passage.bm25-default.dl19.txt
+
+python -m pyserini.eval.trec_eval -c -m ndcg_cut.10 dl19-passage \
+  run.msmarco-v1-passage.bm25-default.dl19.txt
+
+python -m pyserini.eval.trec_eval -c -l 2 -m recall.1000 dl19-passage \
+  run.msmarco-v1-passage.bm25-default.dl19.txt
+```
+
+ *
+
+## Results Table (to fill in)
+
+| Configuration | MAP | nDCG@10 | Recall@1000 |
+| --- | --- | --- | --- |
+| Zero-shot | TBD | TBD | TBD |
+| SFT | TBD | TBD | TBD |
+| SFT + DPO | TBD | TBD | TBD |
+
+ *
+
+## Open Decisions (to justify in the report)
+
+- [ ] Model choice (0.5B vs 1.5B vs gemma-3-1b) vs. cluster GPU VRAM (target A4500 20GB / 4090 24GB; A6000 49GB for headroom).
+- [ ] SFT training sample size.
+- [ ] DPO query-set size and number of candidates sampled per query.
+- [ ] Eval decoding params (temperature, top-p) — deterministic/seed-fixed.
+- [ ] Stage 3 sampling decoding params (for diversity).
+- [ ] DPO preference criterion (rank vs. reciprocal rank vs. Top-10 hit).
+- [ ] Degenerate-case handling (all/none candidates succeed).

@@ -1,0 +1,36 @@
+# ============================================================================
+# Stage 2 — supervised fine-tuning (LoRA) configuration.
+#
+# Goal: teach the model to map a query -> a judged-relevant passage, using the
+# SAME verbatim prompt as inference (train/infer consistency, per the brief).
+#
+# Why LoRA (justified): full fine-tuning of a 1.5B model is unnecessary for this
+# task and heavier on a single GPU; LoRA adapts attention+MLP projections with a
+# tiny parameter budget, trains in well under an hour on the A6000, and is the
+# standard lightweight-budget choice the brief implies. Rank 16 / alpha 32 is a
+# common, robust setting; 1 epoch over 100K pairs is enough to shift generation
+# toward passage-style text without overfitting the corpus.
+# ============================================================================
+tag: sft
+model: Qwen/Qwen2.5-1.5B-Instruct
+pairs: processed/pairs.sft.tsv
+max_train: 100000          # cap examples (0 = all); matches Phase 2 SFT size
+seed: 42
+dtype: bfloat16
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  # Qwen2.5 attention + MLP projection names
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  epochs: 1
+  per_device_batch_size: 16
+  grad_accum: 2             # effective batch = 32
+  lr: 2.0e-4
+  scheduler: cosine
+  warmup_ratio: 0.03
+  max_seq_len: 512          # prompt + passage; passages are short
+  logging_steps: 50

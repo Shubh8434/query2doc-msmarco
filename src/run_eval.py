@@ -70,7 +70,9 @@ def main() -> int:
     cfg = _load_yaml(args.model_config)
     tag = cfg.get("tag", "run")
     model = cfg["model"]
-    checkpoint = cfg.get("checkpoint")  # None for zero-shot base model
+    checkpoint = cfg.get("checkpoint")  # None => zero-shot base; else LoRA adapter dir
+    if checkpoint:
+        checkpoint = os.path.expandvars(os.path.expanduser(checkpoint))
     dec = cfg.get("decode", {})
 
     out_dir = os.path.join(_runs_dir(), tag)
@@ -85,7 +87,8 @@ def main() -> int:
 
     # 2) generation (deterministic by default; config can override)
     gcfg = GenConfig(
-        model=checkpoint or model,
+        model=model,
+        adapter=checkpoint,          # None for zero-shot; LoRA adapter dir otherwise
         max_new_tokens=int(dec.get("max_new_tokens", 128)),
         do_sample=bool(dec.get("do_sample", False)),
         temperature=float(dec.get("temperature", 1.0)),

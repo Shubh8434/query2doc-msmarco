@@ -21,7 +21,8 @@ MAX_NEW_TOKENS = 128  # brief: cap each generated passage at 128 output tokens
 
 @dataclass
 class GenConfig:
-    model: str                      # HF id or local checkpoint path
+    model: str                      # base HF id (arch + tokenizer)
+    adapter: str | None = None      # optional LoRA adapter dir (SFT/DPO checkpoint)
     max_new_tokens: int = MAX_NEW_TOKENS
     # deterministic eval decoding by default
     do_sample: bool = False
@@ -54,6 +55,12 @@ class Generator:
 
         self.model = AutoModelForCausalLM.from_pretrained(
             cfg.model, torch_dtype=dtype)
+        # Apply a LoRA adapter if given (SFT / DPO checkpoint).
+        if cfg.adapter:
+            from peft import PeftModel
+            print(f">>> loading LoRA adapter: {cfg.adapter}")
+            self.model = PeftModel.from_pretrained(self.model, cfg.adapter)
+            self.model = self.model.merge_and_unload()   # fold adapter for fast inference
         self.model.to(self.device)
         self.model.eval()
         # chat template present on instruct models (Qwen2.5-*-Instruct, gemma-it)

@@ -1,0 +1,23 @@
+# ============================================================================
+# Evaluate the Stage 2 (SFT) checkpoint on TREC DL 2019.
+#
+# Uses the IDENTICAL eval pipeline as zero-shot (src/run_eval.py): only the
+# model changes. `checkpoint` points at the LoRA adapter dir saved by
+# src/train_sft.py; run_eval loads the base model + applies the adapter.
+#
+# NOTE: checkpoint path is on scratch. If $Q2D_CACHE_ROOT differs, set the
+# absolute path or re-run training. Default assumes tag 'sft'.
+# ============================================================================
+tag: sft
+model: Qwen/Qwen2.5-1.5B-Instruct        # base arch/tokenizer
+# LoRA adapter produced by train_sft.py (under $Q2D_CACHE_ROOT/models/sft).
+# run_eval expands ${Q2D_CACHE_ROOT}; or replace with an absolute path.
+checkpoint: ${Q2D_CACHE_ROOT}/models/sft
+seed: 42
+
+decode:
+  do_sample: false        # deterministic greedy decoding for eval (same as zero-shot)
+  max_new_tokens: 128
+  temperature: 1.0
+  top_p: 1.0
+  dtype: bfloat16

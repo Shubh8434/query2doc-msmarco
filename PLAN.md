@@ -98,15 +98,20 @@ Pyserini `get_topics`).
 23. [x] Build reformulated topics TSV → BM25 → trec_eval, wired in `src/run_eval.py`.
 24. [x] Stage 1 results recorded: MAP 0.3698, nDCG@10 0.5671, Recall@1000 0.8384 (Qwen2.5-1.5B-Instruct, greedy, on A6000).
 
-## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)
+## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)  🟡 CODE READY (train on A6000)
 
-25. Build SFT training data: input = prompt-wrapped query, target = a judged-relevant passage for that query.
-26. Wrap training inputs in the same prompt template used at inference (train/infer consistency).
-27. Fine-tune the model on the SFT set (LoRA/QLoRA recommended for laptop GPU).
-28. Log and justify hyperparameters (LR, epochs, batch size, LoRA rank) and training sample size.
-29. Save the SFT checkpoint.
-30. Re-run the identical eval pipeline (generate → reformulate → BM25 → trec_eval).
-31. Record Stage 2 results.
+> **Code:** `src/train_sft.py` (LoRA via peft + trl SFTTrainer), `configs/sft.yaml` (hparams),
+> `configs/eval_sft.yaml` (checkpoint eval). Train: `sbatch scripts/slurm/train_sft.sbatch`
+> (or `python -m src.train_sft --config configs/sft.yaml`). Eval: `python -m src.run_eval
+> --model-config configs/eval_sft.yaml`.
+
+25. [x] SFT data = `pairs.sft.tsv` (query → judged-relevant passage) from Phase 2.
+26. [x] Training input wrapped in the SAME verbatim prompt (chat template) as inference; loss on completion only.
+27. [x] LoRA fine-tune (r=16, α=32) on the 100K SFT pairs.
+28. [x] Hyperparameters + sample size justified in `configs/sft.yaml` (lr 2e-4, 1 epoch, eff. batch 32, LoRA on attn+MLP).
+29. [x] Save LoRA adapter + tokenizer to `$Q2D_CACHE_ROOT/models/sft`.
+30. [x] Re-use the identical eval pipeline via `configs/eval_sft.yaml` (run_eval loads base + merges adapter).
+31. [ ] Record Stage 2 results after the cluster run.
 
 ## Phase 6 — Stage 3: DPO with Retrieval Feedback
 

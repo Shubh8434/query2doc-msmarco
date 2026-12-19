@@ -255,6 +255,33 @@ for diverse DPO candidates — `Generator.sample_candidates`.)
 
 ---
 
+## Phase 5 — Stage 2: supervised fine-tuning (SFT)
+
+LoRA fine-tune the model so that, given the verbatim prompt, it generates the query's judged-relevant
+passage. Training wraps inputs in the **same chat-template prompt used at inference** and computes loss
+**only on the completion** (the passage), so training and generation are consistent.
+
+```bash
+# train (A6000) — batch job
+sbatch scripts/slurm/train_sft.sbatch
+#   or interactively:
+python -m src.train_sft --config configs/sft.yaml
+
+# evaluate the SFT checkpoint with the IDENTICAL pipeline
+python -m src.run_eval --model-config configs/eval_sft.yaml --threads 8
+```
+
+The LoRA adapter + tokenizer are saved to `$Q2D_CACHE_ROOT/models/sft` (scratch). `run_eval` loads the
+base model and merges the adapter, then runs the same generate → reformulate → BM25 → trec_eval path.
+
+**Hyperparameters (justified in `configs/sft.yaml`).** LoRA r=16/α=32 on the attention + MLP
+projections; lr 2e-4, 1 epoch over 100K query→passage pairs, effective batch 32, max seq len 512, bf16.
+LoRA (not full fine-tuning) is the lightweight-budget choice the brief implies and trains in well under
+an hour on the A6000; 1 epoch is enough to shift generation toward passage-style text without
+overfitting.
+
+---
+
 ## Reproduction (end-to-end)
 
 Full training + evaluation instructions are filled in as each phase lands. High level:

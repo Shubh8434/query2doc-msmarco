@@ -35,7 +35,7 @@ source scripts/activate_cslab.sh
 
 python scripts/verify_env.py
 
-# --- training (src/train_sft.py is added in Phase 5) ---
+# --- Stage 2 SFT: LoRA fine-tune on pairs.sft.tsv ---
 python -m src.train_sft \
   --config configs/sft.yaml \
   "$@"

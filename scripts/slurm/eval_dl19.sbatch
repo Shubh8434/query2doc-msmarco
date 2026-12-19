@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --constraint=RTX_A4500        # eval generation is light; a 16-20GB card is plenty
 #SBATCH --cpus-per-task=8             # BM25 search benefits from more threads
-#SBATCH --mem=32G
+#SBATCH --mem=24G
 #SBATCH --time=06:00:00
 #SBATCH --output=runs/slurm-%x-%j.out
 #SBATCH --error=runs/slurm-%x-%j.err

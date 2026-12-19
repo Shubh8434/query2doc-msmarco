@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --constraint=RTX_A4500        # ~20GB; override on submit for a bigger card
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=32G
+#SBATCH --mem=24G                      # <=31900MB cap on A4500/A4000/A2000 nodes (32G is rejected there)
 #SBATCH --time=1-00:00:00             # 1 day; raise with -t up to 5-00:00:00 (cluster max)
 #SBATCH --output=runs/slurm-%x-%j.out
 #SBATCH --error=runs/slurm-%x-%j.err

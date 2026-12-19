@@ -199,6 +199,36 @@ is a one-line edit.
 
 ---
 
+## Phase 3 — retrieval / evaluation harness
+
+The shared backbone reused by all three configurations, implementing the brief exactly.
+
+**`src/prompt.py`**
+- `PROMPT_TEMPLATE` — the verbatim prompt from section 3 (byte-for-byte):
+  `Write a passage that answers the given query:\nQuery: {query_text}\nPassage:`
+- `reformulate(query, pseudo_doc)` — Query2Doc expansion `(query × 5) + pseudo_passage`; the 5×
+  repetition up-weights the original query terms under BM25.
+- `write_topics_tsv()` — emits `<qid>\t<reformulated_query>`, one single line per query (tabs/newlines
+  in text are scrubbed so the 2-column format can't break).
+
+**`src/retrieval.py`**
+- `run_bm25()` — `pyserini.search.lucene --index msmarco-v1-passage --bm25 --k1 0.9 --b 0.4
+  --hits 1000` (depth 1000, exactly Appendix A).
+- `evaluate()` — three `trec_eval` calls against the `dl19-passage` qrels:
+
+  | Metric | Flags | Judgments |
+  |--------|-------|-----------|
+  | MAP | `-c -l 2 -m map` | binarized at grade ≥ 2 |
+  | nDCG@10 | `-c -m ndcg_cut.10` | **graded** (no `-l`) |
+  | Recall@1000 | `-c -l 2 -m recall.1000` | binarized at grade ≥ 2 |
+
+  The `-l 2` / graded asymmetry is required by the brief and is easy to get wrong — MAP and Recall
+  binarize, nDCG@10 does not.
+
+These are imported by the per-stage eval driver (Phase 4+); there's no CLI to run standalone yet.
+
+---
+
 ## Reproduction (end-to-end)
 
 Full training + evaluation instructions are filled in as each phase lands. High level:

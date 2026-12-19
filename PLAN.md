@@ -74,14 +74,17 @@ Outputs: `queries.{sft,dpo,dev}.tsv`, `qrels.{sft,dpo}.tsv`, `pairs.sft.tsv` (SF
 query→relevant passage), `splits.meta.json`. Run `build_splits.sh` on a GPU node (needs scratch +
 Pyserini `get_topics`).
 
-## Phase 3 — Retrieval/Eval Harness (build once, reuse everywhere)
+## Phase 3 — Retrieval/Eval Harness (build once, reuse everywhere)  ✅ DONE (code + local tests)
 
-14. Implement the verbatim prompt template.
-15. Implement Query2Doc construction: (original_query × 5) + pseudo_passage.
-16. Write reformulated topics to a TSV file: <qid>\t<reformulated_query>.
-17. Implement the Pyserini BM25 search call (--index msmarco-v1-passage, --k1 0.9 --b 0.4, depth 1000).
-18. Implement the three trec_eval calls: MAP (-l 2), nDCG@10 (graded), Recall@1000 (-l 2).
-19. Smoke-test the harness with the built-in dl19-passage topics to confirm a baseline BM25 number.
+> **Code:** `src/prompt.py` (prompt + reformulation + topics writer) and `src/retrieval.py` (BM25 +
+> trec_eval). Unit-tested locally: prompt byte-exact, reformulation x5, TSV-safe, metric parser OK.
+
+14. [x] Verbatim prompt template (`PROMPT_TEMPLATE`, byte-exact to the brief; verified against the PDF).
+15. [x] Query2Doc construction `reformulate()` = (original_query × 5) + pseudo_passage (tabs/newlines scrubbed).
+16. [x] `write_topics_tsv()` -> `<qid>\t<reformulated_query>`, one single line per query.
+17. [x] `run_bm25()` -> `pyserini.search.lucene --index msmarco-v1-passage --bm25 --k1 0.9 --b 0.4 --hits 1000`.
+18. [x] `evaluate()` -> three `trec_eval` calls: MAP (`-l 2`), nDCG@10 (graded, no `-l`), Recall@1000 (`-l 2`), qrels `dl19-passage`.
+19. [ ] Smoke-test on the cluster against built-in `dl19-passage` topics to confirm a baseline BM25 number *(run after Phase 4 generation, or standalone)*.
 
 ## Phase 4 — Stage 1: Zero-Shot Baseline
 

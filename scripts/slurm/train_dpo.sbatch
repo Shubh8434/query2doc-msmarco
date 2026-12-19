@@ -32,11 +32,15 @@ python scripts/verify_env.py
 
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
+# -u = unbuffered stdout, so progress (N/3000 ...) streams to the log live
+# instead of being block-buffered until the job ends.
+export PYTHONUNBUFFERED=1
+
 # --- Stage 3 end-to-end: build pairs -> DPO train -> evaluate on DL19 ---
 # (1) sample candidates + BM25-score -> pairs.dpo.jsonl
-python -m src.build_dpo_pairs --config configs/dpo.yaml
+python -u -m src.build_dpo_pairs --config configs/dpo.yaml
 # (2) DPO train from the SFT checkpoint
-python -m src.train_dpo --config configs/dpo.yaml
+python -u -m src.train_dpo --config configs/dpo.yaml
 # (3) evaluate the resulting model on TREC DL 2019 (writes metrics.json)
-python -m src.run_eval --model-config configs/eval_dpo.yaml \
+python -u -m src.run_eval --model-config configs/eval_dpo.yaml \
   --threads "${SLURM_CPUS_PER_TASK:-8}"

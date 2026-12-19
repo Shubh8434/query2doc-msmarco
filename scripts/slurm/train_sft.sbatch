@@ -35,6 +35,9 @@ source scripts/activate_cslab.sh
 
 python scripts/verify_env.py
 
+# reduce CUDA memory fragmentation on tight-VRAM cards (e.g. 12GB A2000)
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
 # --- Stage 2 SFT: LoRA fine-tune on pairs.sft.tsv ---
 python -m src.train_sft \
   --config configs/sft.yaml \

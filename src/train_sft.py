@@ -124,22 +124,35 @@ def main() -> int:
 
     dataset = _build_dataset(pairs_path, tokenizer, max_examples)
 
-    sft_config = SFTConfig(
-        output_dir=out_dir,
-        num_train_epochs=float(tr["epochs"]),
-        per_device_train_batch_size=int(tr["per_device_batch_size"]),
-        gradient_accumulation_steps=int(tr["grad_accum"]),
-        learning_rate=float(tr["lr"]),
-        lr_scheduler_type=tr.get("scheduler", "cosine"),
-        warmup_ratio=float(tr.get("warmup_ratio", 0.03)),
-        max_length=int(tr.get("max_seq_len", 512)),
-        logging_steps=int(tr.get("logging_steps", 50)),
-        save_strategy="epoch",
-        bf16=(dtype == torch.bfloat16),
-        completion_only_loss=True,     # loss only on the passage, not the prompt
-        report_to="none",
-        seed=seed,
-    )
+    # Build SFTConfig defensively: trl's SFTConfig fields vary across versions
+    # (e.g. max_length vs max_seq_length; warmup_ratio presence). We pass only
+    # the kwargs the installed SFTConfig actually accepts, so this survives
+    # version drift instead of crashing on an unknown argument.
+    import dataclasses
+    desired = {
+        "output_dir": out_dir,
+        "num_train_epochs": float(tr["epochs"]),
+        "per_device_train_batch_size": int(tr["per_device_batch_size"]),
+        "gradient_accumulation_steps": int(tr["grad_accum"]),
+        "learning_rate": float(tr["lr"]),
+        "lr_scheduler_type": tr.get("scheduler", "cosine"),
+        "warmup_ratio": float(tr.get("warmup_ratio", 0.03)),
+        # seq-length kwarg was renamed across versions; include both candidates
+        "max_length": int(tr.get("max_seq_len", 512)),
+        "max_seq_length": int(tr.get("max_seq_len", 512)),
+        "logging_steps": int(tr.get("logging_steps", 50)),
+        "save_strategy": "epoch",
+        "bf16": (dtype == torch.bfloat16),
+        "completion_only_loss": True,   # loss only on the passage, not the prompt
+        "report_to": "none",
+        "seed": seed,
+    }
+    valid = {f.name for f in dataclasses.fields(SFTConfig)}
+    kwargs = {k: v for k, v in desired.items() if k in valid}
+    dropped = [k for k in desired if k not in valid]
+    if dropped:
+        print(f">>> note: SFTConfig in this trl version ignores: {dropped}")
+    sft_config = SFTConfig(**kwargs)
 
     trainer = SFTTrainer(
         model=model,

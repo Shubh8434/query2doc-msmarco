@@ -25,10 +25,10 @@ seed: 42
 dtype: bfloat16
 
 pairs:
-  num_queries: 1000        # DPO queries (reduced from 3000 — the pair-building loop is
-                           # the compute bottleneck: N gens + N BM25 per query. 1000 is
-                           # enough to demonstrate the DPO effect on this budget.)
-  n_candidates: 4          # sampled pseudo-docs per query (was 6 -> fewer gens+searches)
+  num_queries: 3000        # DPO queries from the disjoint DPO split (larger set for a
+                           # stronger, lower-variance preference signal)
+  n_candidates: 6          # sampled pseudo-docs per query (more candidates -> clearer
+                           # best-vs-worst contrast)
   temperature: 0.9         # sampling for diverse candidates (Stage 3 needs sampling)
   top_p: 0.95
   rank_cutoff: 100         # search depth when computing reciprocal rank

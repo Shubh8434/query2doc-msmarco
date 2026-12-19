@@ -24,6 +24,39 @@ import os
 import sys
 
 
+def _ensure_cache_off_home(out_dir: str) -> str:
+    """Force ir_datasets' cache onto scratch BEFORE it is imported.
+
+    ir_datasets defaults to ~/.ir_datasets, and the MS MARCO tarball (~1.5GB+)
+    will blow the home quota. We derive the cache from Q2D_CACHE_ROOT (scratch)
+    or, failing that, from the output dir's scratch root, and refuse to run if
+    the cache would land under the home directory.
+    """
+    cache = os.environ.get("IR_DATASETS_HOME")
+    if not cache:
+        root = os.environ.get("Q2D_CACHE_ROOT")
+        if root:
+            cache = os.path.join(root, "ir_datasets")
+        else:
+            # Fall back to a sibling of the (scratch) output dir.
+            cache = os.path.join(os.path.dirname(os.path.abspath(out_dir)), "ir_datasets")
+
+    cache = os.path.abspath(os.path.expanduser(cache))
+    home = os.path.abspath(os.path.expanduser("~"))
+    if cache == home or cache.startswith(home + os.sep):
+        sys.stderr.write(
+            f"ERROR: ir_datasets cache would land in your HOME ({cache}).\n"
+            f"       The MS MARCO corpus is multi-GB and will exceed the home quota.\n"
+            f"       Run 'source scripts/activate_cslab.sh' first (sets Q2D_CACHE_ROOT\n"
+            f"       on scratch), or export IR_DATASETS_HOME to a scratch path.\n"
+        )
+        sys.exit(3)
+
+    os.makedirs(cache, exist_ok=True)
+    os.environ["IR_DATASETS_HOME"] = cache
+    return cache
+
+
 def _export(ds_id: str, kind: str, out_path: str) -> int:
     """Stream one dataset component to TSV. Returns rows written."""
     import ir_datasets
@@ -72,6 +105,9 @@ def main() -> int:
 
     os.makedirs(args.out_dir, exist_ok=True)
 
+    # Must happen BEFORE importing ir_datasets so the cache lands on scratch.
+    cache = _ensure_cache_off_home(args.out_dir)
+
     try:
         import ir_datasets  # noqa: F401
     except Exception as e:  # noqa: BLE001
@@ -79,7 +115,6 @@ def main() -> int:
               f"pip install ir_datasets (it is in requirements.txt).", file=sys.stderr)
         return 2
 
-    cache = os.environ.get("IR_DATASETS_HOME", "~/.ir_datasets (default)")
     print(f">>> ir_datasets cache: {cache}")
     print(f">>> writing TSVs to: {args.out_dir}")
 

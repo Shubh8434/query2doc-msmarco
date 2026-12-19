@@ -98,7 +98,7 @@ Pyserini `get_topics`).
 23. [x] Build reformulated topics TSV → BM25 → trec_eval, wired in `src/run_eval.py`.
 24. [x] Stage 1 results recorded: MAP 0.3698, nDCG@10 0.5671, Recall@1000 0.8384 (Qwen2.5-1.5B-Instruct, greedy, on A6000).
 
-## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)  🟡 CODE READY (train on A6000)
+## Phase 5 — Stage 2: Supervised Fine-Tuning (SFT)  ✅ DONE (MAP 0.3822 / nDCG@10 0.5710 / R@1000 0.8512)
 
 > **Code:** `src/train_sft.py` (LoRA via peft + trl SFTTrainer), `configs/sft.yaml` (hparams),
 > `configs/eval_sft.yaml` (checkpoint eval). Train: `sbatch scripts/slurm/train_sft.sbatch`
@@ -111,7 +111,7 @@ Pyserini `get_topics`).
 28. [x] Hyperparameters + sample size justified in `configs/sft.yaml` (lr 2e-4, 1 epoch, eff. batch 32, LoRA on attn+MLP).
 29. [x] Save LoRA adapter + tokenizer to `$Q2D_CACHE_ROOT/models/sft`.
 30. [x] Re-use the identical eval pipeline via `configs/eval_sft.yaml` (run_eval loads base + merges adapter).
-31. [ ] Record Stage 2 results after the cluster run.
+31. [x] Stage 2 results recorded: MAP 0.3822, nDCG@10 0.5710, Recall@1000 0.8512 (improves on zero-shot across all three).
 
 ## Phase 6 — Stage 3: DPO with Retrieval Feedback
 
@@ -175,7 +175,7 @@ python -m pyserini.eval.trec_eval -c -l 2 -m recall.1000 dl19-passage \
 | Configuration | MAP | nDCG@10 | Recall@1000 |
 | --- | --- | --- | --- |
 | Zero-shot | 0.3698 | 0.5671 | 0.8384 |
-| SFT | TBD | TBD | TBD |
+| SFT | 0.3822 | 0.5710 | 0.8512 |
 | SFT + DPO | TBD | TBD | TBD |
 
  *

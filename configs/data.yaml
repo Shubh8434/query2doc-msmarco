@@ -1,0 +1,39 @@
+# ============================================================================
+# Phase 2 — query split configuration.
+#
+# Builds three MUTUALLY DISJOINT query sets from the MS MARCO training queries,
+# all also disjoint from the TREC DL 2019 evaluation queries:
+#   - sft  : supervised fine-tuning (query -> relevant passage)
+#   - dpo  : Direct Preference Optimization (retrieval-feedback preference pairs)
+#   - dev  : small held-out set for sanity checks / early stopping
+#
+# Only queries that have at least one judged-relevant passage (a row in
+# qrels.train.tsv) are eligible, so every SFT example has a valid target and
+# every DPO query has a gold passage to score retrieval against.
+#
+# Sample-size rationale (documented for the report):
+#   The brief prioritises methodology and reproducibility over absolute scores,
+#   and lets us choose the training size. We use a modest, defensible subset of
+#   the ~503K judged training queries: 100K for SFT (enough to learn the
+#   passage-generation style without days of training on one GPU), 20K disjoint
+#   queries for DPO (each needs multiple sampled candidates + a BM25 retrieval
+#   per candidate, which is the expensive step), and 2K dev. Sizes are config-
+#   driven, so scaling up is a one-line change.
+# ============================================================================
+
+seed: 42
+
+sizes:
+  sft: 100000
+  dpo: 20000
+  dev: 2000
+
+# Eval set whose queries must be excluded from all training splits.
+eval_dataset: dl19-passage
+
+# Relative to $Q2D_DATA_DIR (resolved on scratch by scripts/activate_cslab.sh).
+paths:
+  queries: raw/queries.train.tsv       # qid \t query_text
+  qrels:   raw/qrels.train.tsv         # qid \t 0 \t passage_id \t label
+  collection: raw/collection.tsv       # passage_id \t passage_text
+  out_dir: processed                   # splits written here

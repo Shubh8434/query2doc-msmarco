@@ -61,11 +61,18 @@ depth of analysis — *over* absolute retrieval effectiveness.
 > Steps 6-10 are scripted and ready. Mark data **verified** only after `verify_data.py` passes on the node
 > (the actual download + index fetch happen there, not on the dev laptop).
 
-## Phase 2 — Data Splitting (critical for validity)
+## Phase 2 — Data Splitting (critical for validity)  🟡 SCRIPTED (run on cluster)
 
-11. Partition training queries into disjoint sets: SFT set, DPO set, (optional dev set).
-12. Ensure none overlap with the TREC DL 2019 evaluation queries.
-13. Justify the chosen sample sizes for SFT and DPO (compute budget vs. coverage).
+> **Scripted:** `scripts/build_splits.sh` -> `python -m src.data --config configs/data.yaml`.
+> Writes to `$Q2D_DATA_DIR/processed`. Seed 42. Sizes: SFT 100K, DPO 20K, dev 2K (config-driven).
+
+11. [x] Partition judged training queries into disjoint SFT / DPO / dev sets (seeded shuffle; only queries with >=1 qrel are eligible).
+12. [x] Exclude any query overlapping the TREC DL 2019 eval set; code asserts mutual + vs-eval disjointness (hard-fails otherwise).
+13. [x] Sample-size justification recorded in `configs/data.yaml` (modest subset of ~503K eligible: methodology > scale per the brief; DPO kept small because each query needs multiple sampled candidates + a BM25 run each).
+
+Outputs: `queries.{sft,dpo,dev}.tsv`, `qrels.{sft,dpo}.tsv`, `pairs.sft.tsv` (SFT target =
+query→relevant passage), `splits.meta.json`. Run `build_splits.sh` on a GPU node (needs scratch +
+Pyserini `get_topics`).
 
 ## Phase 3 — Retrieval/Eval Harness (build once, reuse everywhere)
 

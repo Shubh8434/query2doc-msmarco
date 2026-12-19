@@ -165,6 +165,40 @@ python scripts/verify_data.py
 
 ---
 
+## Phase 2 — query splits
+
+Build three **mutually disjoint** query sets (all disjoint from the TREC DL 2019 eval queries) from
+the judged training queries. Run on a GPU node (scratch + Pyserini `get_topics` are needed):
+
+```bash
+source scripts/activate_cslab.sh
+bash scripts/build_splits.sh                 # uses configs/data.yaml (seed 42)
+```
+
+Outputs under `$Q2D_DATA_DIR/processed` (scratch):
+
+| File | Contents |
+|------|----------|
+| `queries.sft.tsv` | SFT queries (`qid \t query_text`) |
+| `queries.dpo.tsv` | DPO queries — disjoint from SFT |
+| `queries.dev.tsv` | small held-out dev set |
+| `qrels.{sft,dpo}.tsv` | qrels restricted to each split |
+| `pairs.sft.tsv` | SFT target: `qid \t query \t passage_id \t passage_text` |
+| `splits.meta.json` | sizes, seed, disjointness + provenance |
+
+**Eligibility & disjointness.** Only queries with at least one judged-relevant passage are used (so
+every SFT example has a target and every DPO query has a gold passage to score retrieval against).
+The builder asserts SFT/DPO/dev are mutually disjoint and none overlaps the eval set — it hard-fails
+rather than leak.
+
+**Sample sizes (justified in `configs/data.yaml`).** Defaults: **SFT 100K, DPO 20K, dev 2K**, drawn
+from ~503K eligible judged queries. The brief rewards methodology over absolute scores and lets us
+choose the size; DPO is kept smaller because each DPO query requires sampling multiple candidates and
+running a BM25 retrieval per candidate (the expensive step). All sizes are config-driven — scaling up
+is a one-line edit.
+
+---
+
 ## Reproduction (end-to-end)
 
 Full training + evaluation instructions are filled in as each phase lands. High level:

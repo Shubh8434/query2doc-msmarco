@@ -41,8 +41,8 @@ lora:
 
 train:
   epochs: 1
-  per_device_batch_size: 16  # A6000 (49GB) has room; DPO holds policy+ref+chosen+rejected
-  grad_accum: 2              # effective batch = 32
+  per_device_batch_size: 32  # A6000 (49GB) has room; DPO holds policy+ref+chosen+rejected
+  grad_accum: 2              # effective batch = 64 (~11 update steps over 729 pairs)
   lr: 5.0e-6                 # DPO uses a much smaller LR than SFT
   scheduler: cosine
   beta: 0.1                  # DPO KL strength (standard default)

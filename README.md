@@ -12,6 +12,10 @@ The project compares three configurations on **TREC DL 2019**:
 
 See [`PLAN.md`](PLAN.md) for the full line-by-line execution plan.
 
+**New here?** Start with the visual walkthrough and study guide in [`docs/`](docs/), read the full
+write-up in [`report/technical_report.md`](report/technical_report.md), and find the raw evaluation
+numbers for all three configurations in [`results/`](results/).
+
 ---
 
 ## Repository layout
@@ -32,6 +36,8 @@ See [`PLAN.md`](PLAN.md) for the full line-by-line execution plan.
 ├── runs/                     # BM25 run files + SLURM logs (git-ignored)
 ├── models/                   # SFT / DPO checkpoints (git-ignored)
 ├── report/                   # technical report
+├── results/                  # committed metrics.json for all three configs (evaluation evidence)
+├── docs/                     # visual pipeline walkthrough + interview study guide (PDF)
 ├── requirements.txt          # base deps (torch installed separately per platform)
 ├── environment.yml           # local conda env
 └── PLAN.md
@@ -275,7 +281,7 @@ The LoRA adapter + tokenizer are saved to `$Q2D_CACHE_ROOT/models/sft` (scratch)
 base model and merges the adapter, then runs the same generate → reformulate → BM25 → trec_eval path.
 
 **Hyperparameters (justified in `configs/sft.yaml`).** LoRA r=16/α=32 on the attention + MLP
-projections; lr 2e-4, 1 epoch over 100K query→passage pairs, effective batch 32, max seq len 512, bf16.
+projections; lr 2.5e-4, 1 epoch over 100K query→passage pairs, effective batch 64, max seq len 512, bf16.
 LoRA (not full fine-tuning) is the lightweight-budget choice the brief implies and trains in well under
 an hour on the A6000; 1 epoch is enough to shift generation toward passage-style text without
 overfitting.
@@ -311,7 +317,9 @@ a subprocess per candidate. DPO trains a LoRA adapter on top of the merged SFT m
 model is saved to `$Q2D_CACHE_ROOT/models/dpo` and evaluated with the identical deterministic pipeline.
 
 **Sizes (justified).** DPO is the expensive stage (N generations + N BM25 runs per query), so we start
-with 3000 queries × 6 candidates — a deliberate compute trade-off, config-driven for scaling up.
+with 3000 queries × 6 candidates — a deliberate compute trade-off, config-driven for scaling up. Of the
+3000 processed queries, **2,313 produced usable preference pairs** and 687 were skipped as degenerate
+(all candidates tied on reciprocal rank — see `data_processed/dpo_pairs.meta.json`).
 
 ---
 
@@ -376,6 +384,10 @@ graded judgments directly.
 | Zero-shot     | 0.3698 | 0.5671 | 0.8384   |
 | SFT           | 0.3822 | 0.5710 | 0.8512   |
 | SFT + DPO     | 0.3807 | 0.5773 | 0.8390   |
+
+Raw per-configuration metrics (with decoding provenance) are committed under
+[`results/`](results/) as `zeroshot.metrics.json`, `sft.metrics.json`, and `dpo.metrics.json`.
+Full analysis of the trade-offs is in [`report/technical_report.md`](report/technical_report.md).
 
 ---
 

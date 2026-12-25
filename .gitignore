@@ -26,8 +26,15 @@ runs/
 *.safetensors
 *.bin
 
+# ---- Scratch rescue staging dir (local only, ~389MB of regenerable weights/data) ----
+_keep/
+
 # Keep folder placeholders even though contents are ignored
 !**/.gitkeep
+
+# ---- Committed results evidence (tiny metrics JSONs; override the broad ignores above) ----
+!results/
+!results/*.json
 
 # ---- Caches ----
 .cache/
